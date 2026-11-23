@@ -14,6 +14,8 @@ import org.bukkit.metadata.MetadataValue;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import ru.leymooo.antirelog.Antirelog;
+import ru.leymooo.antirelog.combat.CombatNpcManager;
 import ru.leymooo.antirelog.config.Messages;
 import ru.leymooo.antirelog.config.Settings;
 import ru.leymooo.antirelog.manager.PvPManager;
@@ -55,6 +57,9 @@ public class PvPListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDamageByEntity(EntityDamageByEntityEvent event) {
+        if (CombatNpcManager.isCombatBody(event.getEntity())) {
+            return;
+        }
         if (event.getEntity().getType() != EntityType.PLAYER) {
             return;
         }
@@ -72,6 +77,9 @@ public class PvPListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onCombust(EntityCombustByEntityEvent event) {
+        if (CombatNpcManager.isCombatBody(event.getEntity())) {
+            return;
+        }
         if (!(event.getEntity() instanceof Player))
             return;
         Player target = (Player) event.getEntity();
@@ -105,6 +113,10 @@ public class PvPListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onTeleport(PlayerTeleportEvent ev) {
+
+        if (combatNpcs() != null && combatNpcs().isRestoring(ev.getPlayer())) {
+            return;
+        }
 
         if (settings.isDisableTeleportsInPvp() && pvpManager.isInPvP(ev.getPlayer())) {
             if (allowedTeleports.containsKey(ev.getPlayer())) { //allow all teleport in 4-5 ticks after chorus or ender pearl
@@ -148,6 +160,9 @@ public class PvPListener implements Listener {
     public void onKick(PlayerKickEvent e) {
         Player player = e.getPlayer();
         commandSpam.remove(player.getUniqueId());
+        if (CombatNpcManager.isCombatBody(player) || combatNpcs() != null && combatNpcs().isRestoring(player)) {
+            return;
+        }
 
         if (pvpManager.isInSilentPvP(player)) {
             pvpManager.stopPvPSilent(player);
@@ -160,6 +175,11 @@ public class PvPListener implements Listener {
 
         if (!shouldPunishKick(e)) {
             pvpManager.stopPvPSilent(player);
+            return;
+        }
+
+        if (combatNpcs() != null && combatNpcs().isEnabled() && settings.isKillOnKick()) {
+            combatNpcs().rememberKick(e);
             return;
         }
 
@@ -205,17 +225,30 @@ public class PvPListener implements Listener {
         if (settings.isHideLeaveMessage()) {
             e.setQuitMessage(null);
         }
+        if (CombatNpcManager.isCombatBody(e.getPlayer())
+                || combatNpcs() != null && combatNpcs().isRestoring(e.getPlayer())) {
+            return;
+        }
+        boolean kicked = combatNpcs() != null && combatNpcs().isPunishedKick(e.getPlayer());
+        if (combatNpcs() != null && combatNpcs().leave(e.getPlayer())) {
+            if (!kicked || settings.isRunCommandsOnKick()) {
+                runCommands(e.getPlayer());
+            }
+            return;
+        }
         if (pvpManager.isInPvP(e.getPlayer())) {
             // Сохраняем оппонентов ДО остановки PvP, так как stopPvPSilent очищает карту
             Set<Player> opponents = pvpManager.getOpponents(e.getPlayer());
             pvpManager.stopPvPSilent(e.getPlayer());
-            if (settings.isKillOnLeave()) {
+            if (kicked ? settings.isKillOnKick() : settings.isKillOnLeave()) {
                 sendLeavedInPvpMessage(e.getPlayer());
                 e.getPlayer().setHealth(0);
             } else {
                 pvpManager.stopPvPSilent(e.getPlayer());
             }
-            runCommands(e.getPlayer());
+            if (!kicked || settings.isRunCommandsOnKick()) {
+                runCommands(e.getPlayer());
+            }
             // Снимаем режим боя с оппонентов, у которых не осталось других активных противников
             for (Player opponent : opponents) {
                 if (pvpManager.isInPvP(opponent) && pvpManager.getOpponents(opponent).isEmpty()) {
@@ -230,6 +263,9 @@ public class PvPListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onDeath(PlayerDeathEvent e) {
+        if (CombatNpcManager.isCombatBody(e.getEntity())) {
+            return;
+        }
         commandSpam.remove(e.getEntity().getUniqueId());
         if (settings.isHideDeathMessage()) {
             e.setDeathMessage(null);
@@ -261,6 +297,10 @@ public class PvPListener implements Listener {
             settings.getCommandsOnLeave().forEach(command -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
                     Utils.color(command).replace("%player%", leaved.getName())));
         }
+    }
+
+    private CombatNpcManager combatNpcs() {
+        return plugin instanceof Antirelog ? ((Antirelog) plugin).getCombatNpcManager() : null;
     }
 
     private Player getDamager(Entity damager) {

@@ -28,7 +28,9 @@ public class BossbarManager {
 
     public void setBossBar(Player player, int time, String opponentName) {
         String titleTemplate = settings.getMessages().getInPvpBossbar();
-        if (titleTemplate.isEmpty()) {
+        int duration = settings.getPvpTime();
+        if (titleTemplate.isEmpty() || time <= 0 || duration <= 0) {
+            clearBossbar(player);
             return;
         }
 
@@ -42,17 +44,18 @@ public class BossbarManager {
                         .replace("%opponent%", opponent)
         );
 
-        double progress = Math.min((double) time / settings.getPvpTime(), 1.0);
+        double progress = Math.min((double) time / duration, 1.0);
 
         BossBar bar = playerBossBars.get(player);
         if (bar == null) {
             bar = Bukkit.createBossBar(title, BarColor.RED, BarStyle.SOLID);
+            bar.setProgress(progress);
             bar.addPlayer(player);
             playerBossBars.put(player, bar);
         } else {
             bar.setTitle(title);
+            bar.setProgress(progress);
         }
-        bar.setProgress(progress);
     }
 
     public void clearBossbar(Player player) {

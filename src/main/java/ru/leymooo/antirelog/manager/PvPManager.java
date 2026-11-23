@@ -8,6 +8,7 @@ import org.codemc.worldguardwrapper.WorldGuardWrapper;
 import org.codemc.worldguardwrapper.region.IWrappedRegion;
 import ru.leymooo.antirelog.Antirelog;
 import ru.leymooo.antirelog.config.Settings;
+import ru.leymooo.antirelog.combat.CombatNpcManager;
 import ru.leymooo.antirelog.event.PvpPreStartEvent;
 import ru.leymooo.antirelog.event.PvpPreStartEvent.PvPStatus;
 import ru.leymooo.antirelog.event.PvpStartedEvent;
@@ -93,7 +94,8 @@ public class PvPManager {
     }
 
     public boolean isInPvP(Player player) {
-        return pvpMap.containsKey(player);
+        return pvpMap.containsKey(player) || plugin.getCombatNpcManager() != null
+                && plugin.getCombatNpcManager().isActiveBody(player);
     }
 
     public boolean isInSilentPvP(Player player) {
@@ -101,6 +103,9 @@ public class PvPManager {
     }
 
     public int getTimeRemainingInPvP(Player player) {
+        if (CombatNpcManager.isCombatBody(player) && plugin.getCombatNpcManager() != null) {
+            return plugin.getCombatNpcManager().getRemaining(player);
+        }
         return pvpMap.getOrDefault(player, 0);
     }
 
@@ -213,6 +218,10 @@ public class PvPManager {
     }
 
     public void updatePvpMode(Player player, boolean bypassed, int newTime, String opponentName) {
+        if (CombatNpcManager.isCombatBody(player) && plugin.getCombatNpcManager() != null) {
+            plugin.getCombatNpcManager().updateRemaining(player, newTime);
+            return;
+        }
         if (bypassed) {
             silentPvpMap.put(player, newTime);
         } else {
@@ -295,6 +304,51 @@ public class PvPManager {
         return opponents != null ? new HashSet<>(opponents) : Collections.emptySet();
     }
 
+    public void replaceWithCombatBody(Player owner, Player body) {
+        Set<Player> opponents = getOpponents(owner);
+        pvpMap.remove(owner);
+        silentPvpMap.remove(owner);
+        bossbarManager.clearBossbar(owner);
+        pvpOpponents.remove(owner);
+        pvpOpponents.put(body, new HashSet<>(opponents));
+        pvpOpponents.values().forEach(set -> {
+            if (set.remove(owner)) {
+                set.add(body);
+            }
+        });
+        Bukkit.getPluginManager().callEvent(new PvpStoppedEvent(owner));
+    }
+
+    public void removeCombatBody(Player body, boolean stopOpponents) {
+        Set<Player> opponents = getOpponents(body);
+        stopPvPSilent(body);
+        if (stopOpponents) {
+            for (Player opponent : opponents) {
+                if (!CombatNpcManager.isCombatBody(opponent) && opponent.isOnline()
+                        && isInPvP(opponent) && getOpponents(opponent).isEmpty()) {
+                    stopPvP(opponent);
+                }
+            }
+        }
+    }
+
+    public void resumeFromCombatBody(Player owner, int remaining, Set<Player> opponents) {
+        if (remaining <= 0 || !isPvPModeEnabled()) {
+            bossbarManager.clearBossbar(owner);
+            return;
+        }
+        Player activeOpponent = null;
+        for (Player opponent : opponents) {
+            if (isInPvP(opponent)) {
+                addOpponents(owner, opponent);
+                activeOpponent = opponent;
+            }
+        }
+        updatePvpMode(owner, false, remaining, activeOpponent == null ? null : activeOpponent.getName());
+        Bukkit.getPluginManager().callEvent(new PvpStartedEvent(owner, activeOpponent == null ? owner : activeOpponent,
+                remaining, PvPStatus.ATTACKER_IN_PVP));
+    }
+
     public boolean isCommandWhiteListed(String command) {
         if (whiteListedCommands.isEmpty()) {
             return false; //all commands are blocked
@@ -338,6 +392,9 @@ public class PvPManager {
     }
 
     public boolean isHasBypassPermission(Player player) {
+        if (CombatNpcManager.isCombatBody(player)) {
+            return false;
+        }
         return player.hasPermission("antirelog.bypass");
     }
 

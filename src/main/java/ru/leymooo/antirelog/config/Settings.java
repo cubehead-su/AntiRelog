@@ -13,7 +13,7 @@ public class Settings extends Configuration {
 
     @Final
     @Key("config-version")
-    private String configVersion = "1.10";
+    private String configVersion = "1.11";
     private Messages messages = new Messages();
 
     @Comment("Кулдавн для обычных золотых яблок во время пвп.")
@@ -47,6 +47,14 @@ public class Settings extends Configuration {
     @Comment("Длительность пвп")
     @Key("pvp-time")
     private int pvpTime = 12;
+
+    @Comment("Оставлять уязвимое тело вместо смерти при выходе из боя. Требуется Paper/Purpur 1.21.4.")
+    @Key("combat-npc-enabled")
+    private boolean combatNpcEnabled = true;
+
+    @Comment("Время жизни тела в секундах. 0 использует остаток боевого таймера.")
+    @Key("combat-npc-lifetime")
+    private int combatNpcLifetime = 0;
 
     @Comment("Отключить ли возможность писать команды в пвп?")
     @Key("disable-commands-in-pvp")
@@ -168,7 +176,8 @@ public class Settings extends Configuration {
     @Key("end-crystal-cooldown")
     private int endCrystalCooldown = 30;
 
-    @Comment({"Кулдавн для любых зелий (обычные, взрывные, туманные и донатные) во время пвп.", "Значение 0 отключает кулдаун; -1 " +
+    @Comment({"Кулдавн для любых зелий (обычные, взрывные, туманные и донатные) во время пвп.",
+            "Кулдаун учитывается отдельно для каждого вида зелья с учётом его свойств.", "Значение 0 отключает кулдаун; -1 " +
             "отключает использование во время пвп"})
     @Key("potion-cooldown")
     private int potionCooldown = 20;
@@ -214,6 +223,14 @@ public class Settings extends Configuration {
 
     public int getPvpTime() {
         return pvpTime;
+    }
+
+    public boolean isCombatNpcEnabled() {
+        return combatNpcEnabled;
+    }
+
+    public int getCombatNpcLifetime() {
+        return combatNpcLifetime;
     }
 
     public boolean isDisableCommandsInPvp() {

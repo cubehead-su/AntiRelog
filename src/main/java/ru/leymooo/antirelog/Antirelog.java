@@ -10,6 +10,7 @@ import ru.leymooo.annotatedyaml.Configuration;
 import ru.leymooo.annotatedyaml.ConfigurationProvider;
 import ru.leymooo.annotatedyaml.provider.BukkitConfigurationProvider;
 import ru.leymooo.antirelog.config.Settings;
+import ru.leymooo.antirelog.combat.CombatNpcManager;
 import ru.leymooo.antirelog.listeners.CooldownListener;
 import ru.leymooo.antirelog.listeners.PvPListener;
 import ru.leymooo.antirelog.listeners.WorldGuardListener;
@@ -38,6 +39,7 @@ public class Antirelog extends JavaPlugin {
     private PvPManager pvpManager;
     private CooldownManager cooldownManager;
     private PvpBorderManager pvpBorderManager;
+    private CombatNpcManager combatNpcManager;
     private boolean protocolLib;
     private boolean worldguard;
 
@@ -47,11 +49,25 @@ public class Antirelog extends JavaPlugin {
         pvpManager = new PvPManager(settings, this);
         detectPlugins();
         cooldownManager = new CooldownManager(this, settings);
+        enableCombatNpcs();
         if (protocolLib) {
             ProtocolLibUtils.createListener(cooldownManager, pvpManager, this);
         }
         getServer().getPluginManager().registerEvents(new PvPListener(this, pvpManager, settings), this);
         getServer().getPluginManager().registerEvents(new CooldownListener(this, cooldownManager, pvpManager, settings), this);
+    }
+
+    @Override
+    public void onDisable() {
+        if (combatNpcManager != null) {
+            combatNpcManager.close();
+        }
+        if (pvpManager != null) {
+            pvpManager.onPluginDisable();
+        }
+        if (cooldownManager != null) {
+            cooldownManager.clearAll();
+        }
     }
 
     @Override
@@ -196,6 +212,11 @@ public class Antirelog extends JavaPlugin {
             settings.load();
         }
         getServer().getScheduler().cancelTasks(this);
+        if (combatNpcManager != null) {
+            combatNpcManager.reload();
+        } else {
+            enableCombatNpcs();
+        }
         pvpManager.onPluginDisable();
         pvpManager.onPluginEnable();
         cooldownManager.clearAll();
@@ -241,5 +262,24 @@ public class Antirelog extends JavaPlugin {
 
     public CooldownManager getCooldownManager() {
         return cooldownManager;
+    }
+
+    private void enableCombatNpcs() {
+        boolean tabPlaceholders = Bukkit.getBukkitVersion().startsWith("1.21.4-")
+                && getServer().getPluginManager().isPluginEnabled("TAB");
+        if (!settings.isCombatNpcEnabled() && !new File(getDataFolder(), "combat-sessions.yml").exists()
+                && !tabPlaceholders) {
+            return;
+        }
+        try {
+            combatNpcManager = new CombatNpcManager(this);
+            getServer().getPluginManager().registerEvents(combatNpcManager, this);
+        } catch (Exception failure) {
+            throw new IllegalStateException("Cannot initialize combat NPC sessions", failure);
+        }
+    }
+
+    public CombatNpcManager getCombatNpcManager() {
+        return combatNpcManager;
     }
 }

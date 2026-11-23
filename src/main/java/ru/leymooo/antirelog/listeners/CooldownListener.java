@@ -22,6 +22,8 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import ru.leymooo.antirelog.config.Settings;
+import ru.leymooo.antirelog.Antirelog;
+import ru.leymooo.antirelog.combat.CombatNpcManager;
 import ru.leymooo.antirelog.event.PvpStartedEvent;
 import ru.leymooo.antirelog.event.PvpStoppedEvent;
 import ru.leymooo.antirelog.manager.CooldownManager;
@@ -41,9 +43,11 @@ public class CooldownListener implements Listener {
     private final PvPManager pvpManager;
     private final Settings settings;
     private final boolean floodgateEnabled;
+    private final Plugin plugin;
     private final Map<UUID, ItemStack> brokenElytraPlayers = new HashMap<>();
 
     public CooldownListener(Plugin plugin, CooldownManager cooldownManager, PvPManager pvpManager, Settings settings) {
+        this.plugin = plugin;
         this.cooldownManager = cooldownManager;
         this.pvpManager = pvpManager;
         this.settings = settings;
@@ -57,6 +61,9 @@ public class CooldownListener implements Listener {
             plugin.getServer().getPluginManager().registerEvents(new Listener() {
                 @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGHEST)
                 public void onResurrect(EntityResurrectEvent event) {
+                    if (CombatNpcManager.isCombatBody(event.getEntity())) {
+                        return;
+                    }
                     if (event.getEntityType() != EntityType.PLAYER) {
                         return;
                     }
@@ -302,8 +309,11 @@ public class CooldownListener implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        cooldownManager.remove(event.getPlayer());
         restoreElytra(event.getPlayer());
+        CombatNpcManager combatNpcs = plugin instanceof Antirelog ? ((Antirelog) plugin).getCombatNpcManager() : null;
+        if (combatNpcs == null || !combatNpcs.shouldCreate(event.getPlayer())) {
+            cooldownManager.remove(event.getPlayer());
+        }
     }
 
     @EventHandler

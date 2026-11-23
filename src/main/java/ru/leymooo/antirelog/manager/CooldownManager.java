@@ -12,6 +12,8 @@ import ru.leymooo.antirelog.util.VersionUtils;
 import ru.leymooo.antirelog.util.VisualCooldownUtils;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 
@@ -152,6 +154,15 @@ public class CooldownManager {
     public void remove(Player player) {
         removedFromPvp(player);
         cooldowns.row(player).clear();
+    }
+
+    public Map<CooldownType, Long> copyCooldowns(Player player) {
+        return new HashMap<>(cooldowns.row(player));
+    }
+
+    public void restoreCooldowns(Player player, Map<CooldownType, Long> savedCooldowns) {
+        remove(player);
+        savedCooldowns.forEach((type, added) -> cooldowns.put(player, type, added));
     }
 
     public void clearAll() {

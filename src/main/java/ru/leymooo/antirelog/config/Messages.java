@@ -5,6 +5,38 @@ import ru.leymooo.annotatedyaml.ConfigurationSection;
 
 @Comment("Для того, чтобы отключить сообщение, оставьте его пустым")
 public class Messages implements ConfigurationSection {
+    @Key("combat-npc-offline-marker")
+    private String combatNpcOfflineMarker = "&c● &r";
+
+    public String getCombatNpcOfflineMarker() {
+        return combatNpcOfflineMarker;
+    }
+
+    @Key("combat-npc-label")
+    private String combatNpcLabel = "&c[OFFLINE] %player% &7(%time%с)";
+    @Key("combat-npc-death")
+    private String combatNpcDeath = "&cИгрок %player% был убит после выхода во время боя.";
+    @Key("combat-npc-killed-on-join")
+    private String combatNpcKilledOnJoin = "&cВаше тело было убито, пока вы были вне игры.";
+    @Key("combat-npc-restore-failed")
+    private String combatNpcRestoreFailed = "&cНе удалось восстановить состояние после боя. Обратитесь к администрации.";
+
+    public String getCombatNpcLabel() {
+        return combatNpcLabel;
+    }
+
+    public String getCombatNpcDeath() {
+        return combatNpcDeath;
+    }
+
+    public String getCombatNpcKilledOnJoin() {
+        return combatNpcKilledOnJoin;
+    }
+
+    public String getCombatNpcRestoreFailed() {
+        return combatNpcRestoreFailed;
+    }
+
     @Key("pvp-started")
     private String pvpStarted = "&bВы начали &e&lPVP&b!";
     @Key("pvp-started-title")
