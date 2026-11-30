@@ -11,3 +11,7 @@ commands:
   antirelog:
     description: AntiRelog command
     aliases: [ are ]
+permissions:
+  antirelog.debug:
+    description: Toggle combat NPC diagnostics
+    default: op

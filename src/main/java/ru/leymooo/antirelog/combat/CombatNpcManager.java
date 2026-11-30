@@ -42,6 +42,7 @@ public final class CombatNpcManager implements Listener {
 
     private static final String BODY_KEY = "antirelog-combat-body";
     private final Antirelog plugin;
+    private final CombatNpcDebug debug;
     private final PaperCombatBody adapter;
     private final CombatSessionStore store;
     private final TabCombatNametags tabNametags;
@@ -56,6 +57,7 @@ public final class CombatNpcManager implements Listener {
 
     public CombatNpcManager(Antirelog plugin) throws Exception {
         this.plugin = plugin;
+        debug = plugin.getCombatNpcDebug();
         adapter = new PaperCombatBody();
         store = new CombatSessionStore(plugin.getDataFolder());
         sessions.putAll(store.load());
@@ -126,6 +128,9 @@ public final class CombatNpcManager implements Listener {
         }
         CombatNpcSession previous = sessions.get(owner.getUniqueId());
         if (previous != null && previous.state != CombatNpcSession.State.CONSUMED) {
+            if (debug.isEnabled()) {
+                debug.log("spawn skipped owner=" + owner.getName() + " existingSession=" + previous.state);
+            }
             plugin.getPvpManager().stopPvPSilent(owner);
             return true;
         }
@@ -163,12 +168,17 @@ public final class CombatNpcManager implements Listener {
             body.setCanPickupItems(false);
             body.setInvulnerable(false);
             bodies.put(body.getUniqueId(), session);
+            debug.trackBody(body);
             moveTicket(session);
             adapter.spawn(session.body);
             if (tabNametags == null || !tabNametags.capture(session)) {
                 createLabel(session);
             }
             plugin.getPvpManager().replaceWithCombatBody(owner, body);
+            if (debug.isEnabled()) {
+                debug.log("spawn " + debug.describe(body) + describeNativeDamageState(body)
+                        + " remaining=" + session.secondsRemaining());
+            }
         } catch (Exception failure) {
             session.state = CombatNpcSession.State.DESPAWNED;
             removeBody(session, false);
@@ -213,6 +223,9 @@ public final class CombatNpcManager implements Listener {
                 continue;
             }
             if (failed) {
+                if (debug.isEnabled() && !session.body.getPlayer().isInvulnerable()) {
+                    debug.log("protected after session error " + debug.describe(session.body.getPlayer()));
+                }
                 session.body.getPlayer().setInvulnerable(true);
                 continue;
             }
@@ -294,6 +307,11 @@ public final class CombatNpcManager implements Listener {
         }
         if (session.body != null) {
             Player body = session.body.getPlayer();
+            if (debug.isEnabled()) {
+                debug.log("remove owner=" + session.ownerName + " entityId=" + body.getEntityId()
+                        + " state=" + session.state + " remaining=" + session.secondsRemaining());
+            }
+            debug.untrackBody(body);
             body.setInvulnerable(true);
             CombatPlayerSnapshot.clear(body);
             bodies.remove(body.getUniqueId());
@@ -371,6 +389,9 @@ public final class CombatNpcManager implements Listener {
             return;
         }
         Player body = session.body.getPlayer();
+        if (debug.isEnabled()) {
+            debug.log("death " + debug.describe(body));
+        }
         try {
             session.snapshot = CombatPlayerSnapshot.capture(body, adapter);
             session.state = CombatNpcSession.State.KILLED;
@@ -438,6 +459,9 @@ public final class CombatNpcManager implements Listener {
         }
         restoring.add(owner.getUniqueId());
         CombatNpcSession.State previous = session.state;
+        if (debug.isEnabled()) {
+            debug.log("return owner=" + session.ownerName + " state=" + previous + " remaining=" + session.secondsRemaining());
+        }
         boolean committed = false;
         try {
             if (session.state == CombatNpcSession.State.ALIVE && session.body != null) {
@@ -552,5 +576,9 @@ public final class CombatNpcManager implements Listener {
     private void fail(String message, Exception failure) {
         failed = true;
         plugin.getLogger().log(Level.SEVERE, message, failure);
+    }
+
+    String describeNativeDamageState(Player body) {
+        return adapter.describeNativeDamageState(body);
     }
 }

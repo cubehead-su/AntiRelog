@@ -15,6 +15,7 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import ru.leymooo.antirelog.Antirelog;
+import ru.leymooo.antirelog.combat.CombatNpcDebug;
 import ru.leymooo.antirelog.combat.CombatNpcManager;
 import ru.leymooo.antirelog.config.Messages;
 import ru.leymooo.antirelog.config.Settings;
@@ -230,6 +231,7 @@ public class PvPListener implements Listener {
             return;
         }
         boolean kicked = combatNpcs() != null && combatNpcs().isPunishedKick(e.getPlayer());
+        logCombatQuit(e.getPlayer(), kicked);
         if (combatNpcs() != null && combatNpcs().leave(e.getPlayer())) {
             if (!kicked || settings.isRunCommandsOnKick()) {
                 runCommands(e.getPlayer());
@@ -259,6 +261,23 @@ public class PvPListener implements Listener {
         if (pvpManager.isInSilentPvP(e.getPlayer())) {
             pvpManager.stopPvPSilent(e.getPlayer());
         }
+    }
+
+    private void logCombatQuit(Player player, boolean kicked) {
+        if (!(plugin instanceof Antirelog)) {
+            return;
+        }
+        CombatNpcDebug debug = ((Antirelog) plugin).getCombatNpcDebug();
+        if (!debug.isEnabled()) {
+            return;
+        }
+        CombatNpcManager bodies = combatNpcs();
+        debug.log("quit owner=" + player.getName() + " world=" + player.getWorld().getName()
+                + " pvp=" + pvpManager.isInPvP(player) + " silentPvp=" + pvpManager.isInSilentPvP(player)
+                + " remaining=" + pvpManager.getTimeRemainingInPvP(player) + " dead=" + player.isDead()
+                + " kicked=" + kicked + " killOnLeave=" + settings.isKillOnLeave() + " killOnKick=" + settings.isKillOnKick()
+                + " bodyConfigured=" + settings.isCombatNpcEnabled() + " bodyAvailable=" + (bodies != null && bodies.isEnabled())
+                + " eligible=" + (bodies != null && bodies.shouldCreate(player)));
     }
 
     @EventHandler(priority = EventPriority.LOWEST)

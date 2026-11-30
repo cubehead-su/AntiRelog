@@ -10,6 +10,7 @@ import ru.leymooo.annotatedyaml.Configuration;
 import ru.leymooo.annotatedyaml.ConfigurationProvider;
 import ru.leymooo.annotatedyaml.provider.BukkitConfigurationProvider;
 import ru.leymooo.antirelog.config.Settings;
+import ru.leymooo.antirelog.combat.CombatNpcDebug;
 import ru.leymooo.antirelog.combat.CombatNpcManager;
 import ru.leymooo.antirelog.listeners.CooldownListener;
 import ru.leymooo.antirelog.listeners.PvPListener;
@@ -39,6 +40,7 @@ public class Antirelog extends JavaPlugin {
     private PvPManager pvpManager;
     private CooldownManager cooldownManager;
     private PvpBorderManager pvpBorderManager;
+    private final CombatNpcDebug combatNpcDebug = new CombatNpcDebug(this);
     private CombatNpcManager combatNpcManager;
     private boolean protocolLib;
     private boolean worldguard;
@@ -59,6 +61,7 @@ public class Antirelog extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        combatNpcDebug.setEnabled(false);
         if (combatNpcManager != null) {
             combatNpcManager.close();
         }
@@ -73,6 +76,9 @@ public class Antirelog extends JavaPlugin {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length > 0) {
+            if (args[0].equalsIgnoreCase("debug")) {
+                return combatDebugCommand(sender, label, args);
+            }
             if (args[0].equalsIgnoreCase("reload") && sender.hasPermission("antirelog.reload")) {
                 reloadSettings();
                 sender.sendMessage("§aReloaded");
@@ -103,6 +109,24 @@ public class Antirelog extends JavaPlugin {
                 return true;
             }
         }
+        return true;
+    }
+
+    private boolean combatDebugCommand(CommandSender sender, String label, String[] args) {
+        if (!sender.hasPermission("antirelog.debug") && !sender.hasPermission("antirelog.admin")) {
+            sender.sendMessage("§cНет прав на управление диагностикой AntiRelog.");
+            return true;
+        }
+        if (args.length == 2 && args[1].equalsIgnoreCase("on")) {
+            combatNpcDebug.setEnabled(true);
+        } else if (args.length == 2 && args[1].equalsIgnoreCase("off")) {
+            combatNpcDebug.setEnabled(false);
+        } else if (args.length != 1) {
+            sender.sendMessage("§cИспользование /" + label + " debug <on|off>");
+            return true;
+        }
+        sender.sendMessage(combatNpcDebug.isEnabled() ? "§aДиагностика PvP-кукол включена. Ищите [CombatDebug] в консоли."
+                : "§7Диагностика PvP-кукол выключена.");
         return true;
     }
 
@@ -281,5 +305,9 @@ public class Antirelog extends JavaPlugin {
 
     public CombatNpcManager getCombatNpcManager() {
         return combatNpcManager;
+    }
+
+    public CombatNpcDebug getCombatNpcDebug() {
+        return combatNpcDebug;
     }
 }

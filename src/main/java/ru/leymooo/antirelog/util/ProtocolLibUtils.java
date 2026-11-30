@@ -2,12 +2,16 @@ package ru.leymooo.antirelog.util;
 
 import com.comphenix.protocol.PacketType;
 import com.comphenix.protocol.ProtocolLibrary;
+import com.comphenix.protocol.ProtocolManager;
 import com.comphenix.protocol.events.ListenerPriority;
 import com.comphenix.protocol.events.PacketAdapter;
 import com.comphenix.protocol.events.PacketEvent;
+import com.comphenix.protocol.wrappers.EnumWrappers.EntityUseAction;
+import com.comphenix.protocol.wrappers.WrappedEnumEntityUseAction;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.plugin.Plugin;
+import ru.leymooo.antirelog.combat.CombatNpcDebug;
 import ru.leymooo.antirelog.config.Settings;
 import ru.leymooo.antirelog.manager.CooldownManager;
 import ru.leymooo.antirelog.manager.CooldownManager.CooldownType;
@@ -26,6 +30,41 @@ public class ProtocolLibUtils {
 
     public static boolean isHasProtocolLib() {
         return hasProtocolLib;
+    }
+
+    public static Runnable watchCombatAttacks(Plugin plugin, CombatNpcDebug debug) {
+        ProtocolManager manager = ProtocolLibrary.getProtocolManager();
+        PacketAdapter start = combatAttackListener(plugin, debug, ListenerPriority.LOWEST);
+        PacketAdapter end = combatAttackListener(plugin, debug, ListenerPriority.MONITOR);
+        manager.addPacketListener(start);
+        try {
+            manager.addPacketListener(end);
+        } catch (RuntimeException | LinkageError failure) {
+            manager.removePacketListener(start);
+            throw failure;
+        }
+        return () -> {
+            manager.removePacketListener(start);
+            manager.removePacketListener(end);
+        };
+    }
+
+    private static PacketAdapter combatAttackListener(Plugin plugin, CombatNpcDebug debug, ListenerPriority priority) {
+        return new PacketAdapter(plugin, priority, PacketType.Play.Client.USE_ENTITY) {
+            @Override
+            public void onPacketReceiving(PacketEvent event) {
+                Integer entityId = event.getPacket().getIntegers().readSafely(0);
+                if (entityId == null || !debug.isWatching(entityId)) {
+                    return;
+                }
+                WrappedEnumEntityUseAction action = event.getPacket().getEnumEntityUseActions().readSafely(0);
+                if (action == null || action.getAction() == EntityUseAction.ATTACK) {
+                    debug.log("packet stage=" + priority + " attacker=" + event.getPlayer().getName()
+                            + " entityId=" + entityId + " action=" + (action == null ? "unknown" : action.getAction())
+                            + " cancelled=" + event.isCancelled());
+                }
+            }
+        };
     }
 
     public static void createListener(CooldownManager cooldownManager, PvPManager pvPManager, Plugin plugin) {

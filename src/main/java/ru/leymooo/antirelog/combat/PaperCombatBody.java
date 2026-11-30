@@ -187,6 +187,16 @@ public final class PaperCombatBody {
         serverPlayer.getMethod("detectEquipmentUpdatesPublic").invoke(handle(player));
     }
 
+    String describeNativeDamageState(Player player) {
+        try {
+            Object handle = handle(player);
+            return " clientLoaded=" + serverPlayer.getMethod("hasClientLoaded").invoke(handle)
+                    + " changingDimension=" + serverPlayer.getMethod("isChangingDimension").invoke(handle);
+        } catch (ReflectiveOperationException failure) {
+            return " nativeDamageState=unavailable";
+        }
+    }
+
     private void send(Player viewer, Object packet) throws ReflectiveOperationException {
         Field connection = serverPlayer.getField("connection");
         sendPacket.invoke(connection.get(handle(viewer)), packet);
